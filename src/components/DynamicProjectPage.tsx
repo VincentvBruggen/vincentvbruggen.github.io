@@ -1,119 +1,63 @@
-import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { projects as projectsData } from '../data/projects';
+import React, { useEffect } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import styled from 'styled-components';
+import { getProjectBySlug } from '../data/projects';
+import ProjectPage from './ProjectPage';
 
-// Dynamic project component loader
 const DynamicProjectPage: React.FC = () => {
     const { slug } = useParams<{ slug: string }>();
-    const [ProjectComponent, setProjectComponent] = useState<React.ComponentType | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const project = slug ? getProjectBySlug(slug) : undefined;
 
     useEffect(() => {
-        // Scroll to top when component mounts
         window.scrollTo(0, 0);
-    }, []);
-
-    useEffect(() => {
-        const loadProject = async () => {
-            if (!slug) {
-                setError('No project slug provided');
-                setLoading(false);
-                return;
-            }
-
-            // Check if project exists in data
-            const projectExists = projectsData.find(p => p.slug === slug);
-            if (!projectExists) {
-                setError(`Project with slug "${slug}" not found`);
-                setLoading(false);
-                return;
-            }
-
-            try {
-                // Try to dynamically import the project component
-                const module = await import(`../projects/${slug}.tsx`);
-                setProjectComponent(() => module.default);
-                setLoading(false);
-            } catch (importError) {
-                console.error(`Failed to load project ${slug}:`, importError);
-                setError(`Project page for "${slug}" is not yet implemented`);
-                setLoading(false);
-            }
-        };
-
-        loadProject();
     }, [slug]);
 
-    if (loading) {
-        return (
-            <LoadingContainer>
-                <LoadingSpinner />
-                <LoadingText>Loading project...</LoadingText>
-            </LoadingContainer>
-        );
-    }
+    useEffect(() => {
+        if (project) {
+            document.title = `${project.title} — Vincent van Bruggen`;
+        } else {
+            document.title = 'Project Not Found — Vincent van Bruggen';
+        }
 
-    if (error) {
+        return () => {
+            document.title = 'Vincent van Bruggen';
+        };
+    }, [project]);
+
+    if (!slug) {
         return (
             <ErrorContainer>
                 <ErrorTitle>Project Not Found</ErrorTitle>
-                <ErrorMessage>{error}</ErrorMessage>
+                <ErrorMessage>No project slug provided.</ErrorMessage>
                 <BackButton to="/">← Back to Portfolio</BackButton>
             </ErrorContainer>
         );
     }
 
-    if (ProjectComponent) {
-        return <ProjectComponent />;
+    if (!project) {
+        return (
+            <ErrorContainer>
+                <ErrorTitle>Project Not Found</ErrorTitle>
+                <ErrorMessage>Project with slug &ldquo;{slug}&rdquo; could not be found.</ErrorMessage>
+                <BackButton to="/">← Back to Portfolio</BackButton>
+            </ErrorContainer>
+        );
     }
 
-    return null;
+    return <ProjectPage project={project} />;
 };
 
 export default DynamicProjectPage;
-
-// Styled components for loading and error states
-import styled, { keyframes } from 'styled-components';
-import { Link } from 'react-router-dom';
-
-const spin = keyframes`
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-`;
-
-const LoadingContainer = styled.div`
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 50vh;
-    gap: 20px;
-`;
-
-const LoadingSpinner = styled.div`
-    border: 3px solid ${({ theme }) => theme.colors.cardBg};
-    border-top: 3px solid ${({ theme }) => theme.colors.primary};
-    border-radius: 50%;
-    width: 40px;
-    height: 40px;
-    animation: ${spin} 1s linear infinite;
-`;
-
-const LoadingText = styled.div`
-    color: ${({ theme }) => theme.colors.textDark};
-    font-family: ${({ theme }) => theme.fonts.code};
-`;
 
 const ErrorContainer = styled.div`
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-height: 50vh;
+    min-height: 70vh;
     gap: 20px;
     text-align: center;
-    padding: 40px;
+    padding: 100px 24px 40px;
 `;
 
 const ErrorTitle = styled.h1`
@@ -137,9 +81,10 @@ const BackButton = styled(Link)`
     border: 2px solid ${({ theme }) => theme.colors.primary};
     border-radius: 5px;
     transition: all 0.3s ease;
-    
+
     &:hover {
         background: ${({ theme }) => theme.colors.primary};
         color: ${({ theme }) => theme.colors.background};
+        text-shadow: none;
     }
 `;
